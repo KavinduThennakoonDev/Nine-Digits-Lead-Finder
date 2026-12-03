@@ -22,6 +22,9 @@ import type { LeadDTO } from "@/types/lead";
 import { LeadPanel } from "@/components/pipeline/lead-panel";
 import { StatusChip } from "@/components/pipeline/status";
 import { MessageComposer } from "@/components/outreach/message-composer";
+import { GradeBadge } from "@/components/audit/grade-badge";
+import { AuditTab } from "@/components/audit/audit-tab";
+import type { AuditRunner } from "@/hooks/use-audit-runner";
 
 type Props = {
   business: BusinessDTO;
@@ -35,6 +38,8 @@ type Props = {
   /** Pipeline + outreach logging. Null/undefined when no database is configured. */
   outreach?: OutreachContext | null;
   onLead?: (l: LeadDTO) => void;
+  /** Website audits. Null/undefined when no database is configured. */
+  audits?: AuditRunner | null;
 };
 
 const OTHER_SOCIALS = [
@@ -44,8 +49,12 @@ const OTHER_SOCIALS = [
   ["x", "X / Twitter"],
 ] as const;
 
-export function BusinessDrawer({ business: b, onClose, className, editable = false, enriching = false, onEnrich, onUpdated, outreach, onLead }: Props) {
+export function BusinessDrawer({ business: b, onClose, className, editable = false, enriching = false, onEnrich, onUpdated, outreach, onLead, audits }: Props) {
   const canEdit = editable && isEnrichable(b);
+  const [tab, setTab] = useState<"details" | "audit">("details");
+  const canAudit = Boolean(audits && canEdit);
+  const liveAudit = audits?.forBusiness(b.id);
+  const auditing = liveAudit && (liveAudit.status === "queued" || liveAudit.status === "running");
   const ctx = outreach && isEnrichable(b) ? outreach : null;
   const lead = ctx?.leadFor(b.id);
   const dnc = Boolean(lead?.doNotContact);
@@ -88,6 +97,7 @@ export function BusinessDrawer({ business: b, onClose, className, editable = fal
             <LeadBadge label={b.leadLabel} />
             {lead && <StatusChip status={lead.status} />}
             <ScoreBar score={b.leadScore} label={b.leadLabel} />
+            {b.auditGrade && <GradeBadge grade={b.auditGrade} score={b.auditScore} />}
             {b.rating !== null && (
               <span className="flex items-center gap-1 text-xs text-ink-dim">
                 <Star className="size-3.5 fill-amber text-amber" aria-hidden /> {b.rating}
@@ -101,6 +111,35 @@ export function BusinessDrawer({ business: b, onClose, className, editable = fal
         </button>
       </header>
 
+      {canAudit && (
+        <div className="flex gap-1 border-b border-line px-4" role="tablist" aria-label="Business sections">
+          {(
+            [
+              ["details", "Details"],
+              ["audit", "Audit"],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => setTab(k)}
+              className={cn("-mb-px flex items-center gap-1.5 border-b-2 px-2 py-2 text-xs font-medium transition-colors", tab === k ? "border-signal-bright text-ink" : "border-transparent text-ink-mute hover:text-ink")}
+            >
+              {label}
+              {k === "audit" && auditing && <Loader2 className="size-3 animate-spin text-signal-bright" aria-hidden />}
+              {k === "audit" && !auditing && b.auditGrade && <GradeBadge grade={b.auditGrade} />}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {canAudit && tab === "audit" && audits ? (
+        <div className="min-h-0 flex-1 overflow-y-auto p-4" role="tabpanel">
+          <AuditTab key={b.id} business={b} runner={audits} outreach={ctx} doNotContact={dnc} />
+        </div>
+      ) : (
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
         {/* Outreach */}
         {dnc && (
@@ -259,6 +298,7 @@ export function BusinessDrawer({ business: b, onClose, className, editable = fal
           </p>
         </Section>
       </div>
+      )}
     </motion.aside>
   );
 }

@@ -2,8 +2,9 @@
 
 import { useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { BookmarkPlus, Download, Filter, Globe2, Loader2, Mail, MessageCircle, Phone, Search, Sparkles, Square, Star, X } from "lucide-react";
+import { BookmarkPlus, Download, Filter, Globe2, Loader2, Mail, MessageCircle, Phone, ScanSearch, Search, Sparkles, Square, Star, X } from "lucide-react";
 import { motion } from "motion/react";
+import { toast } from "sonner";
 import type { BusinessDTO, LeadLabel } from "@/types/business";
 import { LEAD_LABELS } from "@/types/business";
 import { LEAD_META, LeadBadge, ScoreBar } from "@/components/brand/lead-badge";
@@ -19,7 +20,12 @@ import { cn } from "@/lib/utils";
 import { QuickActions } from "./quick-actions";
 import type { useEnrichment } from "@/hooks/use-enrichment";
 import { isEnrichable } from "@/lib/enrich/client";
-import { DEFAULT_FILTERS, type ResultFilters, type SortKey } from "./use-result-filters";
+import { DEFAULT_FILTERS, type AuditGradeFilter, type ResultFilters, type SortKey } from "./use-result-filters";
+import { GradeBadge } from "@/components/audit/grade-badge";
+import type { AuditRunner } from "@/hooks/use-audit-runner";
+
+/** Max businesses per "Audit selected" (the server also enforces the Settings limit). */
+const BULK_AUDIT_MAX = 20;
 
 type Props = {
   filtered: BusinessDTO[];
@@ -35,6 +41,8 @@ type Props = {
   /** Omitted when nothing can be enriched. */
   enrichment?: ReturnType<typeof useEnrichment>;
   outreach?: OutreachContext | null;
+  /** Website audits; omitted when no database is configured. */
+  audits?: AuditRunner | null;
   exportName: string;
   className?: string;
 };
@@ -44,6 +52,7 @@ const SORTS: Array<[SortKey, string]> = [
   ["distance", "Nearest"],
   ["rating", "Top rated"],
   ["name", "Name A–Z"],
+  ["audit", "Weakest website"],
 ];
 
 export function ResultsPanel(p: Props) {
@@ -75,6 +84,8 @@ export function ResultsPanel(p: Props) {
     const useful = fresh.filter((b) => b.website || b.emails.length);
     return (useful.length ? useful : fresh).slice(0, 50);
   };
+  const audits = p.audits;
+  const auditTargets = selectedList.filter(isEnrichable);
   const counts = enrich?.state.counts;
   const finished = counts ? counts.done + counts.failed : 0;
 
@@ -174,7 +185,7 @@ export function ResultsPanel(p: Props) {
           </button>
         </div>
         {showMore && (
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Select label="Website" value={filters.website} onChange={(v) => set({ website: v as ResultFilters["website"] })} options={[["any", "Any"], ["no", "No website"], ["yes", "Has website"]]} />
             <Select label="Rating" value={String(filters.minRating)} onChange={(v) => set({ minRating: Number(v) })} options={[["0", "Any"], ["3.5", "3.5+"], ["4", "4.0+"], ["4.5", "4.5+"]]} />
             <Select
@@ -182,6 +193,12 @@ export function ResultsPanel(p: Props) {
               value={filters.category}
               onChange={(v) => set({ category: v })}
               options={[["all", "All"], ...p.categories.map(([k, v]) => [k, `${v.label} (${v.count})`] as [string, string])]}
+            />
+            <Select
+              label="Audit grade"
+              value={filters.auditGrade}
+              onChange={(v) => set({ auditGrade: v as AuditGradeFilter })}
+              options={[["any", "Any"], ["none", "Not audited"], ["DF", "D or F"], ["A", "A"], ["B", "B"], ["C", "C"], ["D", "D"], ["F", "F"]]}
             />
           </div>
         )}
@@ -211,6 +228,22 @@ export function ResultsPanel(p: Props) {
             >
               {enrichRunning ? <Square className="size-3" aria-hidden /> : <Sparkles className="size-3" aria-hidden />}
               {enrichRunning ? "Stop" : selectedList.length ? `Enrich (${selectedList.length})` : "Enrich 50"}
+            </button>
+          )}
+          {audits && auditTargets.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                if (auditTargets.length > BULK_AUDIT_MAX) {
+                  toast.error(`Audit at most ${BULK_AUDIT_MAX} businesses at a time`, { description: `${auditTargets.length} are selected.` });
+                  return;
+                }
+                void audits.startMany(auditTargets.map((b) => b.id));
+              }}
+              className={cn(!enrich && "ml-auto", "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-sky hover:bg-white/5")}
+              title={`Run website audits for the selected businesses (max ${BULK_AUDIT_MAX})`}
+            >
+              <ScanSearch className="size-3" aria-hidden /> Audit ({auditTargets.length})
             </button>
           )}
           {p.outreach && (
@@ -259,6 +292,21 @@ export function ResultsPanel(p: Props) {
         </div>
       )}
 
+      {audits && audits.total > 0 && (audits.running > 0 || audits.finished > 0) && (
+        <div className="border-b border-line px-4 py-2" aria-live="polite">
+          <div className="flex items-center justify-between text-[11px] text-ink-dim">
+            <span className="flex items-center gap-1.5">
+              {audits.running > 0 && <Loader2 className="size-3 animate-spin text-sky" aria-hidden />}
+              {audits.running > 0 ? "Auditing" : "Audited"} {audits.finished}/{audits.total}
+            </span>
+            {audits.running > 0 && <span className="text-ink-mute">Keeps running if you close the drawer</span>}
+          </div>
+          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.06]">
+            <div className="h-full rounded-full bg-sky transition-[width] duration-500" style={{ width: `${(audits.finished / audits.total) * 100}%` }} />
+          </div>
+        </div>
+      )}
+
       {/* List */}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto" role="list">
         {p.loading && filtered.length === 0 ? (
@@ -301,6 +349,8 @@ export function ResultsPanel(p: Props) {
                     }
                     onOpen={() => p.onSelect(b)}
                     onEnrich={enrich && isEnrichable(b) && !enrichRunning ? () => enrich.start([b]) : undefined}
+                    onAudit={audits && isEnrichable(b) ? () => void audits.startOne({ businessId: b.id }) : undefined}
+                    auditing={Boolean(audits?.forBusiness(b.id) && ["queued", "running"].includes(audits.forBusiness(b.id)!.status))}
                     outreach={p.outreach}
                   />
                 </div>
@@ -314,9 +364,9 @@ export function ResultsPanel(p: Props) {
 }
 
 function ResultRow({
-  b, active, checked, onCheck, onOpen, onEnrich,
+  b, active, checked, onCheck, onOpen, onEnrich, onAudit, auditing,
   outreach,
-}: { b: BusinessDTO; active: boolean; checked: boolean; onCheck: () => void; onOpen: () => void; onEnrich?: () => void; outreach?: OutreachContext | null }) {
+}: { b: BusinessDTO; active: boolean; checked: boolean; onCheck: () => void; onOpen: () => void; onEnrich?: () => void; onAudit?: () => void; auditing?: boolean; outreach?: OutreachContext | null }) {
   const lead = outreach?.leadFor(b.id);
   const has = { phone: b.phones.length > 0, wa: Boolean(b.socials.whatsapp), email: b.emails.length > 0, web: Boolean(b.website) };
   return (
@@ -356,6 +406,11 @@ function ResultRow({
               ) : (
                 <StatusChip status={lead.status} />
               ))}
+            {auditing ? (
+              <Loader2 className="size-3.5 animate-spin text-sky" aria-label="Audit running" />
+            ) : (
+              b.auditGrade && <GradeBadge grade={b.auditGrade} />
+            )}
             <LeadBadge label={b.leadLabel} className="px-2 text-[10px]" />
           </span>
         </div>
@@ -377,7 +432,7 @@ function ResultRow({
               {b.rating}
             </span>
           )}
-          <QuickActions business={b} onEnrich={onEnrich} outreach={outreach} className="ml-auto -my-1 opacity-70 transition-opacity group-hover:opacity-100" />
+          <QuickActions business={b} onEnrich={onEnrich} onAudit={auditing ? undefined : onAudit} outreach={outreach} className="ml-auto -my-1 opacity-70 transition-opacity group-hover:opacity-100" />
         </div>
       </div>
     </div>

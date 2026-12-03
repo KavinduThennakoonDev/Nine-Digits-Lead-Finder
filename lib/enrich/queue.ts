@@ -1,5 +1,6 @@
 import pLimit from "p-limit";
-import { MongoBulkWriteError, ObjectId, type WithId } from "mongodb";
+import { ObjectId, type WithId } from "mongodb";
+import { claimJob as claimQueued, failAttempt, insertUnique } from "@/lib/jobs/queue";
 import { collections } from "@/lib/db/collections";
 import { toBusinessDTO } from "@/lib/db/dto";
 import { env, userAgent } from "@/lib/env";
@@ -10,7 +11,7 @@ import type { BusinessDoc, BusinessDTO, EmailEntry, Socials } from "@/types/busi
 import type { EnrichmentJobDoc, JobStatus } from "@/types/misc";
 import { crawlWebsite, type CrawlResult } from "./crawl";
 import { checkEmail } from "./mx";
-import { CRAWLER_TOKEN } from "./robots";
+import { CRAWLER_TOKEN } from "@/lib/crawler/robots";
 
 export const MAX_ATTEMPTS = 3;
 export const DOMAIN_CONCURRENCY = 5; // max 5 websites crawled in parallel
@@ -38,18 +39,8 @@ export async function enqueueEnrichment(ids: ObjectId[], requestedBy: string | n
     createdAt: now,
     updatedAt: now,
   }));
-  let queued = 0;
-  if (docs.length) {
-    try {
-      queued = (await c.enrichmentJobs.insertMany(docs, { ordered: false })).insertedCount;
-    } catch (err) {
-      // duplicate key = an open job already exists for that business (partial unique index)
-      if (!(err instanceof MongoBulkWriteError)) throw err;
-      const errors = Array.isArray(err.writeErrors) ? err.writeErrors : [err.writeErrors];
-      if (!errors.every((e) => e.code === 11000)) throw err;
-      queued = err.result.insertedCount;
-    }
-  }
+  // duplicate key = an open job already exists for that business (partial unique index)
+  const queued = await insertUnique(c.enrichmentJobs, docs);
   return { queued, alreadyQueued: docs.length - queued, missing: ids.length - existing.length };
 }
 
@@ -76,16 +67,7 @@ export async function jobStatus(ids: ObjectId[]): Promise<Record<JobStatus, numb
 
 async function claimJob(preferIds?: ObjectId[]): Promise<WithId<EnrichmentJobDoc> | null> {
   const c = await collections();
-  const now = new Date();
-  const claimable = {
-    $or: [{ status: "pending" as const }, { status: "running" as const, lockedUntil: { $lt: now } }],
-  };
-  const update = { $set: { status: "running" as const, lockedUntil: new Date(now.getTime() + LOCK_MS), updatedAt: now }, $inc: { attempts: 1 } };
-  if (preferIds?.length) {
-    const job = await c.enrichmentJobs.findOneAndUpdate({ ...claimable, businessId: { $in: preferIds } }, update, { sort: { createdAt: 1 }, returnDocument: "after" });
-    if (job) return job;
-  }
-  return c.enrichmentJobs.findOneAndUpdate(claimable, update, { sort: { createdAt: 1 }, returnDocument: "after" });
+  return claimQueued(c.enrichmentJobs, { lockMs: LOCK_MS, prefer: preferIds?.length ? { businessId: { $in: preferIds } } : undefined });
 }
 
 /** Merges crawl + MX results into the stored business. Pure (exported for tests). */
@@ -133,11 +115,7 @@ async function runJob(job: WithId<EnrichmentJobDoc>): Promise<{ business: Busine
     );
     return { business: toBusinessDTO({ ...doc, ...patch }), pages: crawl?.pagesFetched ?? 0 };
   } catch (err) {
-    const failed = job.attempts >= MAX_ATTEMPTS;
-    await c.enrichmentJobs.updateOne(
-      { _id: job._id },
-      { $set: { status: failed ? "failed" : "pending", lastError: (err as Error).message.slice(0, 300), lockedUntil: null, updatedAt: new Date() } },
-    );
+    await failAttempt(c.enrichmentJobs, job, err, MAX_ATTEMPTS);
     return { business: null, pages: 0 };
   } finally {
     clearTimeout(timer);

@@ -4,7 +4,8 @@ import { auth, isAllowedEmail } from "@/auth";
 
 export type SessionUser = { id: string; email: string; name: string | null; image: string | null };
 
-async function currentUser(): Promise<SessionUser | null> {
+/** The signed-in staff member, or null (public pages use this to tell staff from prospects). */
+export async function currentUser(): Promise<SessionUser | null> {
   // Session reads are per-request; Auth.js also touches crypto before cookies,
   // which Cache Components would otherwise flag during prerendering.
   await connection();

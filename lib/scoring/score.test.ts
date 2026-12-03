@@ -37,4 +37,34 @@ describe("scoreLead", () => {
     expect(rich).toBeGreaterThan(plain + 20);
     expect(rich).toBeLessThanOrEqual(100);
   });
+  it("warm: email only says so (not 'social-only')", () => {
+    const r = scoreLead({ ...base, emails: [{ value: "a@b.lk", status: "valid_mx", source: "x" }] }, now);
+    expect(r.label).toBe("warm");
+    expect(r.reasons[0]).toMatch(/^Email only/);
+    expect(scoreLead({ ...base, socials: { facebook: "https://facebook.com/x" } }, now).reasons[0]).toMatch(/^Social-only/);
+  });
+  it("audit: a D/F grade turns a decent website into a warm lead, worth more the worse it is", () => {
+    const site = { ...base, website: "https://x.lk", websiteSignals: checked, phones: ["+94112000001"] };
+    expect(scoreLead(site, now).label).toBe("marketing");
+    const d = scoreLead({ ...site, auditGrade: "D", auditScore: 58, auditFlags: [] }, now);
+    const f = scoreLead({ ...site, auditGrade: "F", auditScore: 31, auditFlags: ["slow", "meta_missing_most"] }, now);
+    expect([d.label, f.label]).toEqual(["warm", "warm"]);
+    expect(d.reasons[0]).toContain("Audit grade D (58/100)");
+    expect(f.score).toBeGreaterThan(d.score);
+    expect(f.weaknesses).toEqual(["Very slow website", "Meta descriptions missing on most pages"]);
+  });
+  it("audit: problems found make it warm even with a C grade; a good grade stays marketing", () => {
+    const site = { ...base, website: "https://x.lk", websiteSignals: checked };
+    expect(scoreLead({ ...site, auditGrade: "C", auditFlags: ["mobile_fail"] }, now).label).toBe("warm");
+    const a = scoreLead({ ...site, auditGrade: "A", auditFlags: [] }, now);
+    expect(a.label).toBe("marketing");
+    expect(a.reasons[0]).toContain("Audit grade A");
+  });
+  it("audit: doesn't repeat what enrichment already found", () => {
+    const r = scoreLead({ ...base, website: "http://x.lk", websiteSignals: { ...checked, hasSsl: false }, auditGrade: "D", auditFlags: ["no_ssl", "no_gbp"] }, now);
+    expect(r.weaknesses).toEqual(["No SSL (not https)", "No Google Business Profile"]);
+  });
+  it("audit flags are ignored for businesses without a website", () => {
+    expect(scoreLead({ ...base, phones: ["+94112000001"], auditGrade: "F", auditFlags: ["no_gbp"] }, now)).toEqual(scoreLead({ ...base, phones: ["+94112000001"] }, now));
+  });
 });

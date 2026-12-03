@@ -1,0 +1,20 @@
+{
+  "id": "ChIJLotusBakehouseKandy01",
+  "displayName": { "text": "Lotus Bakehouse", "languageCode": "en" },
+  "formattedAddress": "12 Temple Road, Kandy 20000, Sri Lanka",
+  "location": { "latitude": 7.2936, "longitude": 80.6413 },
+  "internationalPhoneNumber": "+94 81 222 3333",
+  "websiteUri": "https://www.lotus-bakehouse.example/",
+  "googleMapsUri": "https://maps.google.com/?cid=123",
+  "rating": 3.8,
+  "userRatingCount": 12,
+  "businessStatus": "OPERATIONAL",
+  "regularOpeningHours": { "weekdayDescriptions": ["Monday: 8:00 AM – 8:00 PM", "Tuesday: 8:00 AM – 8:00 PM"] },
+  "photos": [{ "name": "places/x/photos/1" }, { "name": "places/x/photos/2" }],
+  "primaryTypeDisplayName": { "text": "Bakery" },
+  "reviews": [
+    { "rating": 5, "text": { "text": "Best chocolate cake in Kandy!", "languageCode": "en" }, "publishTime": "2026-10-01T10:00:00Z", "relativePublishTimeDescription": "2 months ago", "authorAttribution": { "displayName": "Should Not Be Stored" } },
+    { "rating": 2, "text": { "text": "Slow service on weekends.", "languageCode": "en" }, "publishTime": "2026-09-01T10:00:00Z", "relativePublishTimeDescription": "3 months ago" },
+    { "rating": 4 }
+  ]
+}

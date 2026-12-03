@@ -8,7 +8,7 @@ function signalsDTO(s: WebsiteSignals | undefined): BusinessDTO["websiteSignals"
 }
 
 export function toBusinessDTO(doc: WithId<BusinessDoc>): BusinessDTO {
-  const { _id, createdAt, updatedAt, enrichedAt, websiteSignals, ...rest } = doc;
+  const { _id, createdAt, updatedAt, enrichedAt, websiteSignals, latestAuditId, auditGrade, auditScore, auditFlags, auditedAt, reportOpenedAt, ...rest } = doc;
   return {
     ...rest,
     phones: rest.phones ?? [],
@@ -29,6 +29,12 @@ export function toBusinessDTO(doc: WithId<BusinessDoc>): BusinessDTO {
     id: _id.toHexString(),
     websiteSignals: signalsDTO(websiteSignals),
     enrichedAt: enrichedAt ? enrichedAt.toISOString() : null,
+    latestAuditId: latestAuditId ? latestAuditId.toHexString() : null,
+    auditGrade: auditGrade ?? null,
+    auditScore: auditScore ?? null,
+    auditFlags: auditFlags ?? [],
+    auditedAt: auditedAt ? auditedAt.toISOString() : null,
+    reportOpenedAt: reportOpenedAt ? reportOpenedAt.toISOString() : null,
     createdAt: (createdAt ?? new Date()).toISOString(),
     updatedAt: (updatedAt ?? new Date()).toISOString(),
   };
@@ -45,6 +51,12 @@ export function transientDTO(b: NormalizedBusiness, now = new Date()): BusinessD
     leadScore: score,
     leadLabel: label,
     enrichedAt: null,
+    latestAuditId: null,
+    auditGrade: null,
+    auditScore: null,
+    auditFlags: [],
+    auditedAt: null,
+    reportOpenedAt: null,
     createdAt: iso,
     updatedAt: iso,
   };

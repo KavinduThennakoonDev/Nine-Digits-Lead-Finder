@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, KanbanSquare, Radar, Settings } from "lucide-react";
+import { FileText, KanbanSquare, Radar, ScanSearch, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/", label: "Search", icon: Radar },
   { href: "/pipeline", label: "Pipeline", icon: KanbanSquare },
+  { href: "/audit", label: "Audit", icon: ScanSearch },
   { href: "/templates", label: "Templates", icon: FileText },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;

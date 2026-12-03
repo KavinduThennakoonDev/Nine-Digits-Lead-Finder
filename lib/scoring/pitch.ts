@@ -1,5 +1,5 @@
 import type { BusinessDTO } from "@/types/business";
-import { websiteWeaknesses } from "./score";
+import { auditWeaknesses, websiteWeaknesses } from "./score";
 
 /** Auto-generated talking points for the sales pitch, from lead signals. */
 export function pitchNotes(b: BusinessDTO, now = new Date()): string[] {
@@ -20,6 +20,11 @@ export function pitchNotes(b: BusinessDTO, now = new Date()): string[] {
     else if (w.startsWith("No analytics")) notes.push("No analytics or ad pixel: they can't measure or retarget visitors. Offer tracking setup + ads.");
     else if (w.startsWith("No Facebook Pixel")) notes.push("Has analytics but no Facebook Pixel: offer retargeting campaigns on Facebook/Instagram.");
     else if (w.startsWith("Outdated")) notes.push(`Footer shows ${w.replace("Outdated site ", "")}, so the site looks unmaintained. Offer a refresh.`);
+  }
+  if (b.website && b.auditGrade) {
+    const audit = auditWeaknesses(b.auditFlags, weak);
+    if (b.auditGrade === "D" || b.auditGrade === "F") notes.push(`Website audit grade ${b.auditGrade}${b.auditScore !== null ? ` (${b.auditScore}/100)` : ""}: send them the report link as the opener.`);
+    if (audit.length) notes.push(`Audit found: ${audit.join(", ").toLowerCase()}.`);
   }
   if (b.leadLabel === "marketing" && b.websiteSignals.checkedAt && !weak.length) {
     notes.push("Solid website: pitch growth instead (SEO, Google/Meta ads, social content, landing pages).");

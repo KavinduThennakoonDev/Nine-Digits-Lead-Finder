@@ -1,6 +1,6 @@
 "use client";
 
-import { BookmarkPlus, Mail, MapPinned, MessageCircle, Phone, Share2, Sparkles } from "lucide-react";
+import { BookmarkPlus, Mail, MapPinned, MessageCircle, Phone, ScanSearch, Share2, Sparkles } from "lucide-react";
 import type { BusinessDTO } from "@/types/business";
 import { findSocialsUrl, mailtoUrl, mapsUrl, telUrl, whatsappNumber, whatsappUrl } from "@/lib/outreach";
 import { cn } from "@/lib/utils";
@@ -25,8 +25,8 @@ export function quickActions(b: BusinessDTO, opts: { doNotContact?: boolean } = 
 }
 
 export function QuickActions({
-  business, className, size = "sm", onEnrich, outreach,
-}: { business: BusinessDTO; className?: string; size?: "sm" | "md"; onEnrich?: () => void; outreach?: OutreachContext | null }) {
+  business, className, size = "sm", onEnrich, onAudit, outreach,
+}: { business: BusinessDTO; className?: string; size?: "sm" | "md"; onEnrich?: () => void; onAudit?: () => void; outreach?: OutreachContext | null }) {
   const lead = outreach?.leadFor(business.id);
   const btn = cn("grid place-items-center rounded-lg text-ink-mute transition-colors hover:bg-white/[0.07]", size === "sm" ? "size-8" : "size-10");
   return (
@@ -60,6 +60,20 @@ export function QuickActions({
           )}
         >
           <Sparkles className="size-4" aria-hidden />
+        </button>
+      )}
+      {onAudit && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onAudit();
+          }}
+          title={business.auditGrade ? "Audit again" : "Website audit"}
+          aria-label={`Audit ${business.name}`}
+          className={cn(btn, "hover:text-sky")}
+        >
+          <ScanSearch className="size-4" aria-hidden />
         </button>
       )}
       {quickActions(business, { doNotContact: lead?.doNotContact }).map(({ key, href, label, icon: Icon, external, tone, channel }) => (

@@ -1,0 +1,6 @@
+{
+  "places": [
+    { "id": "ChIJOtherBakeryColombo001", "displayName": { "text": "Lotus Bakehouse" }, "formattedAddress": "Colombo", "location": { "latitude": 6.9271, "longitude": 79.8612 } },
+    { "id": "ChIJLotusBakehouseKandy01", "displayName": { "text": "Lotus Bake House Kandy" }, "formattedAddress": "12 Temple Road, Kandy", "location": { "latitude": 7.2937, "longitude": 80.6414 } }
+  ]
+}

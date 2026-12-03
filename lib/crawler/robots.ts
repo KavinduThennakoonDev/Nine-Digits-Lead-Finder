@@ -65,3 +65,13 @@ export function robotsFromResponse(status: number, body: string): Robots {
   if (status >= 400 && status < 500) return "allow-all"; // unavailable: crawl allowed
   return "disallow-all"; // 5xx / unreachable: assume complete disallow
 }
+
+/** `Sitemap:` lines (they apply to the whole file, not to a user-agent group). */
+export function sitemapsFromRobots(txt: string): string[] {
+  const out: string[] = [];
+  for (const raw of txt.split(/\r?\n/)) {
+    const m = raw.replace(/#.*$/, "").trim().match(/^sitemap\s*:\s*(\S+)$/i);
+    if (m) out.push(m[1]);
+  }
+  return [...new Set(out)];
+}

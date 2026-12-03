@@ -6,7 +6,7 @@ import {
   type DragEndEvent, type DragStartEvent,
 } from "@dnd-kit/core";
 import { AnimatePresence } from "motion/react";
-import { AlarmClock, Ban, Columns3, Download, Inbox, Search, Table2 } from "lucide-react";
+import { AlarmClock, Ban, Columns3, Download, Eye, Inbox, Search, Table2 } from "lucide-react";
 import { toast } from "sonner";
 import type { BusinessDTO } from "@/types/business";
 import { LEAD_STATUSES, type LeadDTO, type LeadStatus, type LeadSummary } from "@/types/lead";
@@ -18,8 +18,10 @@ import { pipelineTable } from "@/lib/export/table";
 import { tableToXlsx, XLSX_MIME } from "@/lib/export/xlsx";
 import { LeadBadge } from "@/components/brand/lead-badge";
 import { CategoryIcon } from "@/components/brand/category-icon";
+import { GradeBadge } from "@/components/audit/grade-badge";
 import { EmptyState, Panel } from "@/components/ui/primitives";
 import { BusinessDrawer } from "@/components/results/business-drawer";
+import { useAuditRunner } from "@/hooks/use-audit-runner";
 import { cn } from "@/lib/utils";
 import { isOverdue, STATUS_META } from "./status";
 
@@ -47,6 +49,11 @@ export function PipelineBoard({ initialItems, templates, me, team }: Props) {
     [],
   );
   const patchBusiness = useCallback((b: BusinessDTO) => setItems((list) => list.map((it) => (it.business.id === b.id ? { ...it, business: b } : it))), []);
+  const patchBusinesses = useCallback((bs: BusinessDTO[]) => {
+    const byId = new Map(bs.map((b) => [b.id, b]));
+    setItems((list) => list.map((it) => (byId.has(it.business.id) ? { ...it, business: byId.get(it.business.id)! } : it)));
+  }, []);
+  const audits = useAuditRunner(patchBusinesses);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -249,6 +256,7 @@ export function PipelineBoard({ initialItems, templates, me, team }: Props) {
                 outreach={ctx}
                 onLead={patchLead}
                 onUpdated={patchBusiness}
+                audits={audits}
                 className="h-full max-sm:rounded-none max-sm:bg-space"
               />
             </div>
@@ -337,7 +345,10 @@ function Card({ item: { lead, business: b }, me, overlay }: { item: PipelineItem
     >
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 truncate text-sm font-medium leading-tight">{b.name}</p>
-        <LeadBadge label={b.leadLabel} className="shrink-0 px-1.5 text-[9px]" />
+        <span className="flex shrink-0 items-center gap-1">
+          {b.auditGrade && <GradeBadge grade={b.auditGrade} score={b.auditScore} />}
+          <LeadBadge label={b.leadLabel} className="px-1.5 text-[9px]" />
+        </span>
       </div>
       <p className="mt-1 flex items-center gap-1.5 truncate text-[11px] text-ink-mute">
         <CategoryIcon categoryKey={b.categoryKey} className="size-3" /> {b.category}
@@ -355,6 +366,11 @@ function Card({ item: { lead, business: b }, me, overlay }: { item: PipelineItem
         {lead.doNotContact && (
           <span className="flex items-center gap-1 text-danger">
             <Ban className="size-3" aria-hidden /> Opted out
+          </span>
+        )}
+        {b.reportOpenedAt && (
+          <span className="flex items-center gap-1 font-medium text-signal-bright" title={`Audit report last opened ${new Date(b.reportOpenedAt).toLocaleString()}`}>
+            <Eye className="size-3" aria-hidden /> Report opened
           </span>
         )}
       </div>

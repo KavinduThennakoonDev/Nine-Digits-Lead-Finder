@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { MainNav } from "@/components/shell/main-nav";
 import { UserMenu } from "@/components/shell/user-menu";
+import { NotificationBell } from "@/components/shell/notification-bell";
 import { Skeleton } from "@/components/ui/primitives";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -15,7 +16,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <Logo compact className="sm:hidden" />
           </Link>
           <MainNav />
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <NotificationBell />
             <Suspense fallback={<Skeleton className="size-9 rounded-full" />}>
               <UserMenu />
             </Suspense>

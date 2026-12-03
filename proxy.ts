@@ -7,7 +7,8 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 
 const SESSION_COOKIES = ["authjs.session-token", "__Secure-authjs.session-token"];
-const PUBLIC_PREFIXES = ["/login", "/api/auth", "/api/enrich/cron"];
+// /r and /api/r: the prospect-facing audit report (unguessable slug, no login)
+const PUBLIC_PREFIXES = ["/login", "/api/auth", "/api/enrich/cron", "/api/audits/worker", "/r", "/api/r"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
