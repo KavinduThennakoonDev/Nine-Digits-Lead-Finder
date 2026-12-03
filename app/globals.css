@@ -1,26 +1,158 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* ───────────── Nine Digits · Mission control design tokens ───────────── */
+@theme {
+  --color-space: #04060c;          /* page background */
+  --color-midnight: #0a1124;       /* raised surfaces */
+  --color-navy: #111b36;           /* inputs, hover */
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-line-strong: rgb(255 255 255 / 0.18);
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-ink: #f4f7fb;            /* primary text  (18.9:1 on space) */
+  --color-ink-dim: #b4c0d3;        /* secondary text (10.6:1) */
+  --color-ink-mute: #8391a7;       /* tertiary text  (6.1:1, AA) */
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --color-brand: #ff7300;          /* Nine Digits orange — logo / brand accents only */
+  --color-signal: #00a862;         /* hot leads, primary action */
+  --color-signal-bright: #2ee59d;  /* glow / text on dark */
+  --color-signal-deep: #007a47;
+  --color-amber: #f5a524;          /* warm leads */
+  --color-amber-bright: #ffc35c;
+  --color-sky: #7cc4ff;            /* marketing prospects / info */
+  --color-danger: #ff5d6c;
+
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-panel: 1.25rem;
+
+  --shadow-glow-signal: 0 0 0 1px rgb(0 168 98 / 0.4), 0 0 24px -2px rgb(0 168 98 / 0.55);
+  --shadow-glow-amber: 0 0 0 1px rgb(245 165 36 / 0.4), 0 0 24px -2px rgb(245 165 36 / 0.5);
+  --shadow-panel: 0 24px 60px -20px rgb(0 0 0 / 0.75), inset 0 1px 0 rgb(255 255 255 / 0.06);
+
+  --animate-pulse-ring: pulse-ring 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-orbit: orbit 40s linear infinite;
+  --animate-scan: scan 6s linear infinite;
+
+  @keyframes pulse-ring {
+    0% { transform: scale(0.6); opacity: 0.9; }
+    100% { transform: scale(2.4); opacity: 0; }
+  }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes orbit {
+    to { transform: rotate(360deg); }
+  }
+  @keyframes scan {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100vh); }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-space);
+  }
+  body {
+    background:
+      radial-gradient(1200px 700px at 70% -10%, rgb(0 168 98 / 0.09), transparent 60%),
+      radial-gradient(900px 600px at -10% 110%, rgb(64 92 190 / 0.12), transparent 60%),
+      var(--color-space);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Film grain — a static SVG noise tile, never animated. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    opacity: 0.07;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  ::selection {
+    background: rgb(0 168 98 / 0.45);
+    color: white;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-signal-bright);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+  }
 }
+
+/* Glass panel: tinted enough for AA contrast over the globe. */
+@utility glass {
+  background: linear-gradient(180deg, rgb(17 27 54 / 0.78), rgb(10 17 36 / 0.82));
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-panel);
+}
+
+@utility glass-strong {
+  background: rgb(8 13 28 / 0.94);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--color-line-strong);
+  box-shadow: var(--shadow-panel);
+}
+
+@utility text-glow {
+  text-shadow: 0 0 18px rgb(46 229 157 / 0.55);
+}
+
+@utility hairline-grid {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Globe tooltip (rendered by three-globe as raw HTML; content is escaped). */
+.nd-tip {
+  min-width: 220px;
+  max-width: 300px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgb(8 13 28 / 0.95);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.8);
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+}
+.nd-tip-row { display: flex; align-items: center; gap: 6px; }
+.nd-tip-dot { width: 6px; height: 6px; border-radius: 999px; }
+.nd-tip-label { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.nd-tip-name { margin-top: 4px; font-family: var(--font-display); font-size: 15px; font-weight: 600; line-height: 1.25; }
+.nd-tip-meta { margin-top: 2px; font-size: 12px; color: var(--color-ink-dim); }
+.nd-tip-contacts { margin-top: 6px; font-size: 11px; color: var(--color-ink-mute); }
+
+/* Range slider */
+.nd-range { appearance: none; height: 4px; border-radius: 999px; background: linear-gradient(90deg, var(--color-signal) var(--fill, 20%), rgb(255 255 255 / 0.12) var(--fill, 20%)); }
+.nd-range::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 999px; background: white; border: 3px solid var(--color-signal); box-shadow: 0 0 12px rgb(0 168 98 / 0.7); cursor: pointer; }
+.nd-range::-moz-range-thumb { width: 14px; height: 14px; border-radius: 999px; background: white; border: 3px solid var(--color-signal); box-shadow: 0 0 12px rgb(0 168 98 / 0.7); cursor: pointer; }
