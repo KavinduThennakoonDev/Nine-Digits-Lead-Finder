@@ -1,8 +1,10 @@
-import { Throttle } from "@/lib/http";
 import type { Socials, WebsiteSignals } from "@/types/business";
+import { isBlocked, safeFetch, type FetchedPage } from "@/lib/security/safe-fetch";
+import { isAllowed, type Robots } from "@/lib/crawler/robots";
+import { robotsFor as cachedRobots } from "@/lib/crawler/robots-cache";
+import { throttled } from "@/lib/crawler/throttle";
+import { isHtmlPage as isHtml } from "@/lib/crawler/crawl";
 import { extractPage, pagesToVisit } from "./extract";
-import { isAllowed, robotsFromResponse, type Robots } from "./robots";
-import { BlockedUrlError, safeFetch, type FetchedPage } from "./safe-fetch";
 
 export type CrawlResult = {
   emails: Array<{ value: string; source: string }>;
@@ -23,26 +25,6 @@ export type CrawlDeps = {
   /** ms between requests to the same host (default 1000) */
   perHostIntervalMs?: number;
 };
-
-// 1 request/second per host, shared by every crawl in this server instance.
-const g = globalThis as unknown as { __hostThrottles?: Map<string, Throttle>; __robotsCache?: Map<string, { robots: Robots; at: number }> };
-const throttles = (g.__hostThrottles ??= new Map());
-const robotsCache = (g.__robotsCache ??= new Map());
-const ROBOTS_TTL_MS = 6 * 60 * 60 * 1000;
-
-function throttleFor(host: string, interval: number): Throttle {
-  let t = throttles.get(host);
-  if (!t) {
-    t = new Throttle(interval);
-    throttles.set(host, t);
-    if (throttles.size > 2000) throttles.delete(throttles.keys().next().value!); // bounded
-  }
-  return t;
-}
-
-function isHtml(p: FetchedPage): boolean {
-  return p.status >= 200 && p.status < 300 && (/html|xml/i.test(p.contentType) || (!p.contentType && /<html|<body/i.test(p.body)));
-}
 
 /**
  * Crawls a business website: robots.txt, homepage, then up to 4 contact/about
@@ -71,26 +53,18 @@ export async function crawlWebsite(website: string, countryCode: string | null, 
     return result;
   }
 
-  const get = (url: string, accept?: string) => {
-    const host = new URL(url).hostname;
-    return throttleFor(host, deps.perHostIntervalMs ?? 1000).run(() => {
-      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-      result.pagesFetched++;
-      return fetchPage(url, { userAgent: deps.userAgent, signal, accept });
-    });
-  };
+  const get = (url: string, accept?: string) =>
+    throttled(
+      url,
+      () => {
+        if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+        result.pagesFetched++;
+        return fetchPage(url, { userAgent: deps.userAgent, signal, accept });
+      },
+      deps.perHostIntervalMs ?? 1000,
+    );
 
-  const robotsFor = async (origin: string): Promise<Robots> => {
-    const hit = robotsCache.get(origin);
-    if (hit && Date.now() - hit.at < ROBOTS_TTL_MS) return hit.robots;
-    // A DNS/connection failure here propagates: the site is reported unreachable and nothing is
-    // crawled (RFC 9309 treats an unreachable robots.txt as "disallow all").
-    const r = await get(`${origin}/robots.txt`, "text/plain,*/*;q=0.1");
-    const robots = robotsFromResponse(r.status, r.body);
-    robotsCache.set(origin, { robots, at: Date.now() });
-    if (robotsCache.size > 2000) robotsCache.delete(robotsCache.keys().next().value!);
-    return robots;
-  };
+  const robotsFor = async (origin: string): Promise<Robots> => (await cachedRobots(origin, get)).robots;
 
   const emails = new Map<string, string>();
   const phones = new Set<string>();
@@ -109,7 +83,7 @@ export async function crawlWebsite(website: string, countryCode: string | null, 
       robots = await robotsFor(start.origin);
     } catch (err) {
       // Many small-business sites only answer on http (or only on https): try the other scheme once.
-      if (err instanceof BlockedUrlError || (err as Error).name === "AbortError") throw err;
+      if (isBlocked(err) || (err as Error).name === "AbortError") throw err;
       const alt = new URL(start.toString());
       alt.protocol = start.protocol === "https:" ? "http:" : "https:";
       robots = await robotsFor(alt.origin);
@@ -153,7 +127,7 @@ export async function crawlWebsite(website: string, countryCode: string | null, 
     }
   } catch (err) {
     if ((err as Error).name === "AbortError") result.error = "Timed out";
-    else result.error = err instanceof BlockedUrlError ? `Blocked: ${err.message}` : `Unreachable: ${(err as Error).message}`;
+    else result.error = isBlocked(err) ? `Blocked: ${(err as Error).message}` : `Unreachable: ${(err as Error).message}`;
   }
 
   result.emails = [...emails].slice(0, 10).map(([value, source]) => ({ value, source }));

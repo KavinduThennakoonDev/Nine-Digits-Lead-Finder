@@ -58,17 +58,19 @@ export async function upsertBusinesses(list: NormalizedBusiness[]): Promise<Busi
   const ops: AnyBulkWriteOperation<BusinessDoc>[] = list.map((b, i) => {
     const set: Record<string, unknown> = {
       name: b.name,
-      category: b.category,
-      categoryKey: b.categoryKey,
       location: b.location,
       updatedAt: now,
     };
+    // A generic "other" (keyword search, audit lookup) never replaces a real category.
+    const known = b.categoryKey !== "other";
+    if (known) Object.assign(set, { category: b.category, categoryKey: b.categoryKey });
     for (const k of ["address", "city", "country", "countryCode", "website", "openingHours", "rating", "reviewCount", "googleMapsUri"] as const) {
       if (b[k] !== null && b[k] !== undefined) set[k] = b[k];
     }
     const socialEntries = Object.entries(b.socials).filter(([, v]) => Boolean(v));
     for (const [k, v] of socialEntries) set[`socials.${k}`] = v;
     const onInsert: Record<string, unknown> = { websiteSignals: {}, enrichedAt: null, createdAt: now, leadScore: 0, leadLabel: "cold" };
+    if (!known) Object.assign(onInsert, { category: b.category, categoryKey: b.categoryKey });
     if (!socialEntries.length) onInsert.socials = {}; // can't combine with dotted socials.* in $set
     return {
       updateOne: {

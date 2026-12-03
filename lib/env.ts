@@ -43,6 +43,14 @@ const EnvSchema = z.object({
   /** Optional comma-separated Overpass endpoints (e.g. a self-hosted server). */
   OVERPASS_URLS: optional.transform((v) => (v ? v.split(",").map((u) => u.trim()).filter(Boolean) : undefined)),
   AUTH_DEV_LOGIN: optional.transform((v) => v === "true"),
+  /** Website audit */
+  PAGESPEED_API_KEY: optional,
+  GEMINI_API_KEY: optional,
+  GEMINI_MODEL: optional,
+  GROQ_API_KEY: optional,
+  GROQ_MODEL: optional,
+  /** Public base URL for report links, e.g. https://ninedigits-lead-finder.vercel.app */
+  NEXT_PUBLIC_SITE_URL: optional.transform((v) => v?.replace(/\/+$/, "")),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

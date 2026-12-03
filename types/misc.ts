@@ -38,9 +38,11 @@ export type EnrichmentJobDoc = {
 };
 
 export type ApiUsageDoc = {
-  provider: Provider | "nominatim" | "photon" | "enrich";
+  provider: Provider | "nominatim" | "photon" | "enrich" | "audit" | "audit_crawl" | "pagespeed" | "places_details" | "gemini" | "groq";
   /** YYYY-MM-DD (UTC) */
   date: string;
   count: number;
+  /** AI providers: input + output tokens */
+  tokens?: number;
   updatedAt: Date;
 };

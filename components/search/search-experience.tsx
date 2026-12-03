@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { List, Pencil, Radar, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -10,15 +10,17 @@ import type { GlobeFocus } from "@/components/globe/globe-canvas";
 import { OFFLINE_PLACES } from "@/lib/places-offline";
 import { categoryLabel } from "@/lib/categories";
 import { apiGeocode, apiSearch, apiSuggest } from "@/lib/search/api-runner";
+import { loadSavedSearch, saveSearch } from "@/lib/search/saved-search";
 import { PROVIDER_LABELS, type SearchEvent, type SearchProvider } from "@/lib/search/types";
 import { useModHotkey } from "@/hooks/use-hotkey";
 import { useEnrichment } from "@/hooks/use-enrichment";
+import { useAuditRunner } from "@/hooks/use-audit-runner";
 import { useLeadMap } from "@/hooks/use-lead-map";
 import type { OutreachContext } from "@/lib/leads/context";
 import { Kbd } from "@/components/ui/primitives";
 import { ResultsPanel } from "@/components/results/results-panel";
 import { BusinessDrawer } from "@/components/results/business-drawer";
-import { useResultFilters } from "@/components/results/use-result-filters";
+import { useResultFilters, type ResultFilters } from "@/components/results/use-result-filters";
 import { cn } from "@/lib/utils";
 import { CommandBar, type CommandState } from "./command-bar";
 import { SearchTicker, type ProviderProgress } from "./search-ticker";
@@ -41,25 +43,90 @@ const INITIAL: CommandState = {
   richDetails: false,
 };
 
-export function SearchExperience({ availableProviders, outreachBase = null }: Props) {
+type Snapshot = {
+  cmd: CommandState;
+  phase: Phase;
+  progress: ProviderProgress[];
+  results: BusinessDTO[];
+  focus: GlobeFocus | null;
+  selectedId: string | null;
+  expanded: boolean;
+  panelOpen: boolean;
+  tickerMsg: string | null;
+  cached: boolean;
+  filters: ResultFilters;
+};
+
+/**
+ * The last search. Kept in memory so coming back to this page is instant, and in
+ * IndexedDB (lib/search/saved-search) so it also survives a reload.
+ */
+let lastSearch: Snapshot | null = null;
+const isRunning = (p: Phase) => p === "locating" || p === "searching" || p === "merging";
+
+export function SearchExperience(props: Props) {
+  // First visit in this tab: look in IndexedDB, and remount with it if one was saved.
+  const [loaded, setLoaded] = useState<Snapshot | null>(null);
+  useEffect(() => {
+    if (lastSearch) return;
+    let live = true;
+    void loadSavedSearch<Snapshot>().then((saved) => {
+      // Ignore it if the user already started a search in the meantime.
+      if (!live || !saved || (lastSearch && lastSearch.phase !== "idle")) return;
+      lastSearch = saved;
+      setLoaded(saved);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return <SearchSession key={loaded ? "saved" : "fresh"} {...props} />;
+}
+
+function SearchSession({ availableProviders, outreachBase = null }: Props) {
   const reducedMotion = useReducedMotion() ?? false;
-  const [cmd, setCmd] = useState<CommandState>(INITIAL);
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [progress, setProgress] = useState<ProviderProgress[]>([]);
-  const [results, setResults] = useState<BusinessDTO[]>([]);
-  const [focus, setFocus] = useState<GlobeFocus | null>(null);
-  const [selected, setSelected] = useState<BusinessDTO | null>(null);
-  const [expanded, setExpanded] = useState(true);
-  const [panelOpen, setPanelOpen] = useState(true);
-  const [tickerMsg, setTickerMsg] = useState<string | null>(null);
-  const [cached, setCached] = useState(false);
+  const [restored] = useState(() => lastSearch);
+  const [cmd, setCmd] = useState<CommandState>(restored?.cmd ?? INITIAL);
+  const [phase, setPhase] = useState<Phase>(restored?.phase ?? "idle");
+  const [progress, setProgress] = useState<ProviderProgress[]>(restored?.progress ?? []);
+  const [results, setResults] = useState<BusinessDTO[]>(restored?.results ?? []);
+  const [focus, setFocus] = useState<GlobeFocus | null>(restored?.focus ?? null);
+  const [selected, setSelected] = useState<BusinessDTO | null>(() => restored?.results.find((b) => b.id === restored.selectedId) ?? null);
+  const [expanded, setExpanded] = useState(restored?.expanded ?? true);
+  const [panelOpen, setPanelOpen] = useState(restored?.panelOpen ?? true);
+  const [tickerMsg, setTickerMsg] = useState<string | null>(restored?.tickerMsg ?? null);
+  const [cached, setCached] = useState(restored?.cached ?? false);
   const abortRef = useRef<AbortController | null>(null);
   const placeInputRef = useRef<HTMLInputElement>(null);
 
-  const searching = phase === "locating" || phase === "searching" || phase === "merging";
+  const searching = isRunning(phase);
   const hasRun = phase !== "idle";
   const center = useMemo(() => (focus ? { lat: focus.lat, lon: focus.lon } : null), [focus]);
-  const { filters, setFilters, filtered, stats, categories, activeCount } = useResultFilters(results, center);
+  const { filters, setFilters, filtered, stats, categories, activeCount } = useResultFilters(results, center, restored?.filters);
+
+  // Keep the snapshot current so it's there when the user comes back to this page.
+  // IndexedDB gets it once a search has finished (and after enrichment or edits),
+  // half a second after the last change.
+  useEffect(() => {
+    const snap: Snapshot = { cmd, phase, progress, results, focus, selectedId: selected?.id ?? null, expanded, panelOpen, tickerMsg, cached, filters };
+    lastSearch = snap;
+    if (phase === "idle" || isRunning(phase)) return;
+    const t = setTimeout(() => void saveSearch(snap), 500);
+    return () => clearTimeout(t);
+  }, [cmd, phase, progress, results, focus, selected, expanded, panelOpen, tickerMsg, cached, filters]);
+
+  // Leaving mid-search stops it; what had arrived is kept, marked as unfinished.
+  useEffect(
+    () => () => {
+      if (!abortRef.current || abortRef.current.signal.aborted) return;
+      abortRef.current.abort();
+      if (lastSearch && isRunning(lastSearch.phase)) {
+        lastSearch = { ...lastSearch, phase: "done", tickerMsg: "Search stopped when you left the page. Run it again for full results." };
+        void saveSearch(lastSearch);
+      }
+    },
+    [],
+  );
   const attributionProviders = useMemo(() => {
     const set = new Set<SearchProvider>();
     for (const b of results) for (const s of b.sources) if (s.provider !== "manual") set.add(s.provider);
@@ -74,6 +141,9 @@ export function SearchExperience({ availableProviders, outreachBase = null }: Pr
   }, []);
   const enrichment = useEnrichment(applyUpdates);
   const outreach = useLeadMap(results, outreachBase);
+  const auditRunner = useAuditRunner(applyUpdates);
+  // Audits need the database, like the pipeline.
+  const audits = outreachBase ? auditRunner : null;
 
   useModHotkey("k", () => {
     setExpanded(true);
@@ -219,6 +289,7 @@ export function SearchExperience({ availableProviders, outreachBase = null }: Pr
       onSelect={setSelected}
       enrichment={enrichment}
       outreach={outreach}
+      audits={audits}
       onClose={() => setPanelOpen(false)}
       exportName={`leads-${(cmd.place?.label ?? "search").toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
       className="h-[72vh] md:h-full"
@@ -377,6 +448,7 @@ export function SearchExperience({ availableProviders, outreachBase = null }: Pr
                   onEnrich={(b) => enrichment.start([b])}
                   onUpdated={(b) => applyUpdates([b])}
                   outreach={outreach}
+                  audits={audits}
                   className="fixed inset-x-0 bottom-0 top-[84px] z-50 rounded-b-none max-md:bg-space md:static md:h-full md:rounded-panel"
                 />
               ) : (

@@ -3,6 +3,7 @@ import { getDb } from "@/lib/mongodb";
 import type { BusinessDoc } from "@/types/business";
 import type { LeadDoc } from "@/types/lead";
 import type { ApiUsageDoc, EnrichmentJobDoc, SearchCacheDoc, TemplateDoc } from "@/types/misc";
+import type { AuditAssetDoc, AuditDoc, AuditJobDoc, NotificationDoc, ReportViewDoc, SettingsDoc } from "@/types/audit";
 
 export const COLLECTIONS = {
   businesses: "businesses",
@@ -11,6 +12,12 @@ export const COLLECTIONS = {
   templates: "templates",
   enrichmentJobs: "enrichmentJobs",
   apiUsage: "apiUsage",
+  audits: "audits",
+  auditJobs: "auditJobs",
+  auditAssets: "auditAssets",
+  reportViews: "reportViews",
+  notifications: "notifications",
+  settings: "settings",
 } as const;
 
 export type Collections = {
@@ -20,6 +27,12 @@ export type Collections = {
   templates: Collection<TemplateDoc>;
   enrichmentJobs: Collection<EnrichmentJobDoc>;
   apiUsage: Collection<ApiUsageDoc>;
+  audits: Collection<AuditDoc>;
+  auditJobs: Collection<AuditJobDoc>;
+  auditAssets: Collection<AuditAssetDoc>;
+  reportViews: Collection<ReportViewDoc>;
+  notifications: Collection<NotificationDoc>;
+  settings: Collection<SettingsDoc>;
 };
 
 export function collectionsFor(db: Db): Collections {
@@ -30,6 +43,12 @@ export function collectionsFor(db: Db): Collections {
     templates: db.collection<TemplateDoc>(COLLECTIONS.templates),
     enrichmentJobs: db.collection<EnrichmentJobDoc>(COLLECTIONS.enrichmentJobs),
     apiUsage: db.collection<ApiUsageDoc>(COLLECTIONS.apiUsage),
+    audits: db.collection<AuditDoc>(COLLECTIONS.audits),
+    auditJobs: db.collection<AuditJobDoc>(COLLECTIONS.auditJobs),
+    auditAssets: db.collection<AuditAssetDoc>(COLLECTIONS.auditAssets),
+    reportViews: db.collection<ReportViewDoc>(COLLECTIONS.reportViews),
+    notifications: db.collection<NotificationDoc>(COLLECTIONS.notifications),
+    settings: db.collection<SettingsDoc>(COLLECTIONS.settings),
   };
 }
 

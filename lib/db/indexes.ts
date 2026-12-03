@@ -29,6 +29,25 @@ export async function ensureIndexes(db: Db): Promise<string[]> {
     ),
 
     c.apiUsage.createIndex({ provider: 1, date: 1 }, { name: "provider_date_unique", unique: true }),
+
+    c.businesses.createIndex({ auditGrade: 1, auditScore: 1 }, { name: "audit_grade_score", sparse: true }),
+
+    c.audits.createIndex({ businessId: 1, createdAt: -1 }, { name: "business_created" }),
+    c.audits.createIndex({ domain: 1, createdAt: -1 }, { name: "domain_created" }),
+    c.audits.createIndex({ publicSlug: 1 }, { name: "public_slug_unique", unique: true }),
+    c.audits.createIndex({ status: 1, createdAt: -1 }, { name: "status_created" }),
+
+    c.auditJobs.createIndex({ status: 1, createdAt: 1 }, { name: "status_created" }),
+    c.auditJobs.createIndex(
+      { auditId: 1 },
+      { name: "open_job_per_audit", unique: true, partialFilterExpression: { status: { $in: ["pending", "running"] } } },
+    ),
+
+    c.auditAssets.createIndex({ auditId: 1, kind: 1 }, { name: "audit_kind_unique", unique: true }),
+
+    c.reportViews.createIndex({ auditId: 1, viewedAt: -1 }, { name: "audit_viewed" }),
+
+    c.notifications.createIndex({ recipient: 1, readAt: 1, createdAt: -1 }, { name: "recipient_unread" }),
   ]);
   return created;
 }

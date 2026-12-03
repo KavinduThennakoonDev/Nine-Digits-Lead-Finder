@@ -4,7 +4,10 @@ import { useMemo, useState } from "react";
 import type { BusinessDTO, LeadLabel } from "@/types/business";
 import { haversineKm } from "@/lib/geo";
 
-export type SortKey = "score" | "name" | "rating" | "distance";
+export type SortKey = "score" | "name" | "rating" | "distance" | "audit";
+
+/** "any", "none" (not audited), a grade, or "DF" (D or F). */
+export type AuditGradeFilter = "any" | "none" | "DF" | "A" | "B" | "C" | "D" | "F";
 
 export type ResultFilters = {
   q: string;
@@ -14,6 +17,7 @@ export type ResultFilters = {
   website: "any" | "yes" | "no";
   minRating: number;
   category: string;
+  auditGrade: AuditGradeFilter;
   sort: SortKey;
 };
 
@@ -25,11 +29,12 @@ export const DEFAULT_FILTERS: ResultFilters = {
   website: "any",
   minRating: 0,
   category: "all",
+  auditGrade: "any",
   sort: "score",
 };
 
-export function useResultFilters(results: BusinessDTO[], center: { lat: number; lon: number } | null) {
-  const [filters, setFilters] = useState<ResultFilters>(DEFAULT_FILTERS);
+export function useResultFilters(results: BusinessDTO[], center: { lat: number; lon: number } | null, initial: ResultFilters = DEFAULT_FILTERS) {
+  const [filters, setFilters] = useState<ResultFilters>(initial);
 
   const filtered = useMemo(() => {
     const q = filters.q.trim().toLowerCase();
@@ -42,6 +47,10 @@ export function useResultFilters(results: BusinessDTO[], center: { lat: number; 
       if (filters.website === "no" && b.website) return false;
       if (filters.minRating && (b.rating ?? 0) < filters.minRating) return false;
       if (filters.category !== "all" && b.categoryKey !== filters.category) return false;
+      if (filters.auditGrade !== "any") {
+        const g = b.auditGrade;
+        if (filters.auditGrade === "none" ? g !== null : filters.auditGrade === "DF" ? g !== "D" && g !== "F" : g !== filters.auditGrade) return false;
+      }
       return true;
     });
     const dist = (b: BusinessDTO) =>
@@ -51,6 +60,8 @@ export function useResultFilters(results: BusinessDTO[], center: { lat: number; 
       name: (a, b) => a.name.localeCompare(b.name),
       rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1) || (b.reviewCount ?? 0) - (a.reviewCount ?? 0),
       distance: (a, b) => dist(a) - dist(b),
+      // Weakest websites first (most to sell); not-audited last.
+      audit: (a, b) => (a.auditScore ?? 101) - (b.auditScore ?? 101) || b.leadScore - a.leadScore,
     };
     return list.sort(cmp[filters.sort]);
   }, [results, filters, center]);
@@ -81,7 +92,8 @@ export function useResultFilters(results: BusinessDTO[], center: { lat: number; 
     (filters.hasEmail ? 1 : 0) +
     (filters.website !== "any" ? 1 : 0) +
     (filters.minRating ? 1 : 0) +
-    (filters.category !== "all" ? 1 : 0);
+    (filters.category !== "all" ? 1 : 0) +
+    (filters.auditGrade !== "any" ? 1 : 0);
 
   return { filters, setFilters, filtered, stats, categories, activeCount };
 }

@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { ObjectId } from "mongodb";
+import type { AuditFlag, Grade } from "./audit";
 
 export const PROVIDERS = ["osm", "geoapify", "foursquare", "google", "manual"] as const;
 export const ProviderSchema = z.enum(PROVIDERS);
@@ -86,6 +88,14 @@ export type NormalizedBusiness = z.infer<typeof NormalizedBusinessSchema>;
 /** Stored document in the `businesses` collection. */
 export type BusinessDoc = NormalizedBusiness & {
   websiteSignals: WebsiteSignals;
+  /** latest finished website audit (absent on businesses never audited) */
+  latestAuditId?: ObjectId | null;
+  auditGrade?: Grade | null;
+  auditScore?: number | null;
+  auditFlags?: AuditFlag[];
+  auditedAt?: Date | null;
+  /** when the prospect last opened their audit report */
+  reportOpenedAt?: Date | null;
   leadScore: number;
   leadLabel: LeadLabel;
   enrichedAt: Date | null;
@@ -94,8 +104,14 @@ export type BusinessDoc = NormalizedBusiness & {
 };
 
 /** Business as sent to the browser (ObjectId → string, dates → ISO). */
-export type BusinessDTO = Omit<BusinessDoc, "createdAt" | "updatedAt" | "enrichedAt" | "websiteSignals"> & {
+export type BusinessDTO = Omit<BusinessDoc, "createdAt" | "updatedAt" | "enrichedAt" | "websiteSignals" | "latestAuditId" | "auditGrade" | "auditScore" | "auditFlags" | "auditedAt" | "reportOpenedAt"> & {
   id: string;
+  latestAuditId: string | null;
+  auditGrade: Grade | null;
+  auditScore: number | null;
+  auditFlags: AuditFlag[];
+  auditedAt: string | null;
+  reportOpenedAt: string | null;
   websiteSignals: Omit<WebsiteSignals, "checkedAt"> & { checkedAt?: string };
   enrichedAt: string | null;
   createdAt: string;

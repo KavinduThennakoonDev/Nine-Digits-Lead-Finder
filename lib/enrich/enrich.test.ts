@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { cleanEmail, decodeCfEmail, emailsFromText, extractPage, pagesToVisit, socialFromUrl, whatsappFromUrl } from "./extract";
-import { isAllowed, parseRobots, robotsFromResponse } from "./robots";
-import { assertFetchableUrl, BlockedUrlError, isPublicIp, type FetchedPage } from "./safe-fetch";
+import { isAllowed, parseRobots, robotsFromResponse } from "@/lib/crawler/robots";
+import { assertFetchableUrl, BlockedUrlError, isPublicIp, type FetchedPage } from "@/lib/security/safe-fetch";
 import { checkDomainMx } from "./mx";
 import { crawlWebsite } from "./crawl";
 import { applyEnrichment } from "./queue";
@@ -162,7 +162,7 @@ describe("MX check", () => {
 });
 
 describe("crawlWebsite", () => {
-  const page = (url: string, body: string, status = 200): FetchedPage => ({ url, status, contentType: "text/html; charset=utf-8", body, truncated: false });
+  const page = (url: string, body: string, status = 200): FetchedPage => ({ url, status, contentType: "text/html; charset=utf-8", body, truncated: false, headers: {}, redirects: [], elapsedMs: 0 });
 
   it("checks robots.txt, follows contact links, skips disallowed pages", async () => {
     const site = "https://crawl-a.example";
