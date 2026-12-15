@@ -22,8 +22,13 @@ export const auditApi = {
   lookup: (body: { name: string; city: string; category?: string | null }) => call<{ businesses: BusinessDTO[] }>("/api/audits/lookup", { body }),
 };
 
+/**
+ * The link sent to the business. NEXT_PUBLIC_SITE_URL (the production address) comes
+ * first, so a link copied on a preview deployment or localhost still works for them.
+ */
 export function reportUrl(slug: string): string {
-  return `${typeof window === "undefined" ? "" : window.location.origin}/r/${slug}`;
+  const base = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "") || (typeof window === "undefined" ? "" : window.location.origin);
+  return `${base}/r/${slug}`;
 }
 
 export function screenshotUrl(auditId: string, kind: "mobile" | "desktop"): string {

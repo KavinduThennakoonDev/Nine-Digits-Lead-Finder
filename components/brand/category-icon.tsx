@@ -1,7 +1,8 @@
 import {
-  Calculator, Camera, Car, Coffee, Cpu, Croissant, Dumbbell, Flower2, Gem, GraduationCap, HardHat,
-  Hotel, House, Laptop, PartyPopper, PawPrint, Pill, Plane, Scale, School, Scissors, Shirt,
-  ShieldCheck, Smile, Sofa, Sparkles, Stethoscope, Store, UtensilsCrossed, Wine, type LucideIcon,
+  Bike, BookOpen, Calculator, Camera, Car, CarFront, Coffee, Cpu, Croissant, Dog, Dumbbell, Flower2, Gem,
+  Gift, Glasses, GraduationCap, Hammer, HardHat, Heart, Hotel, House, Lamp, Laptop, Leaf, PartyPopper,
+  PawPrint, Pill, Plane, Printer, Ruler, Scale, School, Scissors, ShieldCheck, Shirt, ShoppingCart, Smile,
+  Sofa, Sparkles, Stethoscope, Store, UtensilsCrossed, WashingMachine, Wine, type LucideIcon,
 } from "lucide-react";
 import type { CategoryKey } from "@/lib/categories";
 
@@ -35,6 +36,20 @@ export const CATEGORY_ICONS: Record<CategoryKey, LucideIcon> = {
   photographer: Camera,
   florist: Flower2,
   it: Cpu,
+  supermarket: ShoppingCart,
+  hardware: Hammer,
+  optician: Glasses,
+  bookshop: BookOpen,
+  gift: Gift,
+  pet_shop: Dog,
+  car_rental: CarFront,
+  printing: Printer,
+  interior: Lamp,
+  laundry: WashingMachine,
+  tailor: Ruler,
+  ayurveda: Leaf,
+  wedding: Heart,
+  bike: Bike,
 };
 
 export function CategoryIcon({ categoryKey, className }: { categoryKey: string; className?: string }) {

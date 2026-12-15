@@ -19,7 +19,7 @@ export const SearchRequestSchema = z
     placeLabel: z.string().max(200).optional(),
     countryCode: z.string().length(2).toUpperCase().nullable().default(null),
     radiusKm: z.number().min(1).max(50),
-    categories: z.array(z.enum(CATEGORY_KEYS)).max(30).default([]),
+    categories: z.array(z.enum(CATEGORY_KEYS)).max(CATEGORY_KEYS.length).default([]),
     keyword: z.string().trim().max(80).default(""),
     providers: z.array(z.enum(SEARCH_PROVIDERS)).min(1),
     richDetails: z.boolean().default(false),
