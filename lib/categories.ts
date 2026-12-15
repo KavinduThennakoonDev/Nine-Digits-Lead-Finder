@@ -1,5 +1,5 @@
 /**
- * The 29 business categories offered in the command bar (+ free keyword = 30).
+ * The business categories offered in the command bar (plus a free keyword).
  * `osm` lists OpenStreetMap key=value tags (used by the Overpass adapter).
  * Provider-specific codes for Geoapify/Foursquare/Google live in each adapter.
  */
@@ -9,7 +9,9 @@ export type CategoryKey =
   | "real_estate" | "accounting" | "law" | "insurance" | "dentist" | "clinic"
   | "pharmacy" | "vet" | "tuition" | "school" | "car" | "clothing" | "furniture"
   | "electronics" | "jewellery" | "travel" | "events" | "construction"
-  | "photographer" | "florist" | "it";
+  | "photographer" | "florist" | "it" | "supermarket" | "hardware" | "optician"
+  | "bookshop" | "gift" | "pet_shop" | "car_rental" | "printing" | "interior"
+  | "laundry" | "tailor" | "ayurveda" | "wedding" | "bike";
 
 export type Category = {
   key: CategoryKey;
@@ -42,13 +44,27 @@ export const CATEGORIES: readonly Category[] = [
   { key: "clothing", label: "Clothing", pastWin: false, osm: [["shop", "clothes"], ["shop", "boutique"]] },
   { key: "furniture", label: "Furniture", pastWin: false, osm: [["shop", "furniture"]] },
   { key: "electronics", label: "Electronics", pastWin: false, osm: [["shop", "electronics"], ["shop", "mobile_phone"], ["shop", "computer"]] },
-  { key: "jewellery", label: "Jewellery", pastWin: false, osm: [["shop", "jewelry"]] },
+  { key: "jewellery", label: "Gems & jewellery", pastWin: false, osm: [["shop", "jewelry"], ["craft", "jeweller"]] },
   { key: "travel", label: "Travel agencies", pastWin: false, osm: [["shop", "travel_agency"], ["office", "travel_agent"]] },
   { key: "events", label: "Event venues", pastWin: false, osm: [["amenity", "events_venue"], ["amenity", "conference_centre"]] },
   { key: "construction", label: "Construction & architects", pastWin: false, osm: [["office", "architect"], ["craft", "builder"], ["office", "construction_company"]] },
   { key: "photographer", label: "Photographers", pastWin: false, osm: [["craft", "photographer"], ["shop", "photo"]] },
   { key: "florist", label: "Florists", pastWin: false, osm: [["shop", "florist"]] },
   { key: "it", label: "IT companies", pastWin: false, osm: [["office", "it"], ["office", "software"]] },
+  { key: "supermarket", label: "Supermarkets & groceries", pastWin: false, osm: [["shop", "supermarket"], ["shop", "convenience"]] },
+  { key: "hardware", label: "Hardware & building supplies", pastWin: false, osm: [["shop", "hardware"], ["shop", "doityourself"]] },
+  { key: "optician", label: "Opticians", pastWin: false, osm: [["shop", "optician"]] },
+  { key: "bookshop", label: "Bookshops & stationery", pastWin: false, osm: [["shop", "books"], ["shop", "stationery"]] },
+  { key: "gift", label: "Gift & souvenir shops", pastWin: false, osm: [["shop", "gift"]] },
+  { key: "pet_shop", label: "Pet shops", pastWin: false, osm: [["shop", "pet"]] },
+  { key: "car_rental", label: "Car rental", pastWin: false, osm: [["amenity", "car_rental"]] },
+  { key: "printing", label: "Printing & copy shops", pastWin: false, osm: [["shop", "copyshop"], ["craft", "printer"]] },
+  { key: "interior", label: "Interior design", pastWin: false, osm: [["shop", "interior_decoration"]] },
+  { key: "laundry", label: "Laundry & dry cleaning", pastWin: false, osm: [["shop", "laundry"], ["shop", "dry_cleaning"]] },
+  { key: "tailor", label: "Tailors", pastWin: false, osm: [["craft", "tailor"], ["shop", "tailor"]] },
+  { key: "ayurveda", label: "Ayurveda & herbal", pastWin: false, osm: [["healthcare", "alternative"], ["shop", "herbalist"]] },
+  { key: "wedding", label: "Wedding & bridal", pastWin: false, osm: [["shop", "wedding"]] },
+  { key: "bike", label: "Bicycle & motorbike shops", pastWin: false, osm: [["shop", "bicycle"], ["shop", "motorcycle"]] },
 ];
 
 export const CATEGORY_KEYS = CATEGORIES.map((c) => c.key) as [CategoryKey, ...CategoryKey[]];

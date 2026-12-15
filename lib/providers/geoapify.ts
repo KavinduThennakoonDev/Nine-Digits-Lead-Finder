@@ -53,6 +53,20 @@ export const GEOAPIFY_CATEGORIES: Record<CategoryKey, string[]> = {
   photographer: ["service.photographer"],
   florist: ["commercial.florist"],
   it: ["office.it"],
+  supermarket: ["commercial.supermarket", "commercial.convenience"],
+  hardware: ["commercial.houseware_and_hardware.hardware_and_tools", "commercial.houseware_and_hardware.doityourself", "commercial.houseware_and_hardware.building_materials"],
+  optician: ["commercial.health_and_beauty.optician"],
+  bookshop: ["commercial.books", "commercial.stationery"],
+  gift: ["commercial.gift_and_souvenir"],
+  pet_shop: ["pet.shop", "commercial.pet"],
+  car_rental: ["rental.car"],
+  printing: [], // no printing or copy-shop code
+  interior: [], // only commercial.furniture_and_interior, which is the furniture category
+  laundry: ["service.cleaning.laundry", "service.cleaning.dry_cleaning"],
+  tailor: ["service.tailor"],
+  ayurveda: ["commercial.health_and_beauty.herbalist"], // no ayurveda or alternative-medicine code
+  wedding: ["commercial.wedding"],
+  bike: ["commercial.outdoor_and_sport.bicycle"], // no motorbike-shop code
 };
 
 /** Broad parents used for keyword-only searches (Geoapify requires categories). */
@@ -139,7 +153,9 @@ export async function searchGeoapify(input: ProviderSearchInput, cb: ProviderCal
   const kw = input.keyword.trim();
   // Same semantics as the Overpass adapter: categories, plus (union) places whose name matches the keyword.
   const jobs: Array<{ codes: string[]; name?: string }> = [];
-  if (input.categories.length) jobs.push({ codes: [...new Set(input.categories.flatMap((k) => GEOAPIFY_CATEGORIES[k] ?? []))] });
+  // Some categories have no Geoapify code; an empty `categories` parameter is an API error.
+  const codes = [...new Set(input.categories.flatMap((k) => GEOAPIFY_CATEGORIES[k] ?? []))];
+  if (codes.length) jobs.push({ codes });
   if (kw) jobs.push({ codes: KEYWORD_CATEGORIES, name: kw });
   let credits = input.budget ?? Infinity;
   if (credits < 1) throw new ProviderError("Geoapify daily credit limit reached (see Settings)");
